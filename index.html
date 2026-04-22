@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>VAZ-Games™</title>
+
+<style>
+body {
+    margin:0;
+    font-family: Arial;
+    background:#0a0a0a;
+    color:white;
+}
+
+/* INTRO SCREEN */
+#intro {
+    position:fixed;
+    width:100%;
+    height:100%;
+    background:black;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    flex-direction:column;
+    z-index:10;
+    animation: fadeOut 2s ease forwards;
+    animation-delay: 2s;
+}
+
+#intro h1 {
+    font-size:50px;
+    color:cyan;
+    text-shadow:0 0 30px cyan;
+    animation: pulse 1s infinite alternate;
+}
+
+@keyframes pulse {
+    from {opacity:0.5;}
+    to {opacity:1;}
+}
+
+@keyframes fadeOut {
+    to {opacity:0; visibility:hidden;}
+}
+
+/* HEADER */
+header {
+    background:#111;
+    padding:15px;
+    text-align:center;
+    font-size:24px;
+    box-shadow:0 0 20px cyan;
+}
+
+/* NAV */
+nav {
+    display:flex;
+    justify-content:center;
+    background:#222;
+}
+
+nav button {
+    margin:10px;
+    padding:10px 20px;
+    background:#333;
+    border:none;
+    color:white;
+    cursor:pointer;
+}
+
+nav button:hover {
+    background:cyan;
+    color:black;
+}
+
+/* PAGES */
+.page {
+    display:none;
+    padding:20px;
+}
+
+.active {
+    display:block;
+}
+
+/* GAME GRID */
+.grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(200px,1fr));
+    gap:20px;
+}
+
+.card {
+    background:#111;
+    padding:10px;
+    border-radius:10px;
+    box-shadow:0 0 10px cyan;
+    text-align:center;
+}
+
+.card button {
+    margin-top:10px;
+}
+
+/* SEARCH */
+#search {
+    width:100%;
+    padding:10px;
+    margin-bottom:20px;
+}
+
+/* CANVAS */
+canvas {
+    background:black;
+    display:block;
+    margin:auto;
+}
+</style>
+</head>
+
+<body>
+
+<!-- INTRO -->
+<div id="intro">
+    <h1>VAZ-Games™</h1>
+    <p>Loading the future of gaming...</p>
+</div>
+
+<header>🎮 VAZ-Games™</header>
+
+<nav>
+    <button onclick="showPage('home')">Home</button>
+    <button onclick="showPage('library')">Library</button>
+    <button onclick="showPage('profile')">Profile</button>
+</nav>
+
+<!-- HOME -->
+<div id="home" class="page active">
+    <h2>Welcome</h2>
+    <p>Play games instantly. No downloads.</p>
+</div>
+
+<!-- LIBRARY -->
+<div id="library" class="page">
+    <input id="search" placeholder="Search games..." onkeyup="searchGames()">
+
+    <div class="grid" id="gameGrid"></div>
+</div>
+
+<!-- PROFILE -->
+<div id="profile" class="page">
+    <h2>Profile</h2>
+    <input id="username" placeholder="Enter username">
+    <button onclick="saveProfile()">Save</button>
+    <p id="savedName"></p>
+
+    <h3>Favorites</h3>
+    <ul id="favorites"></ul>
+</div>
+
+<!-- GAME AREA -->
+<div id="gamePage" class="page">
+    <button onclick="showPage('library')">⬅ Back</button>
+    <h2 id="gameTitle"></h2>
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+</div>
+
+<script>
+// NAVIGATION
+function showPage(id){
+    document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+}
+
+// PROFILE
+function saveProfile(){
+    let name = document.getElementById("username").value;
+    localStorage.setItem("vazUser", name);
+    document.getElementById("savedName").innerText = "Saved as: " + name;
+}
+
+document.getElementById("savedName").innerText =
+    "Saved as: " + (localStorage.getItem("vazUser") || "Guest");
+
+// FAVORITES
+let favs = JSON.parse(localStorage.getItem("favorites") || "[]");
+
+function addFavorite(game){
+    if(!favs.includes(game)){
+        favs.push(game);
+        localStorage.setItem("favorites", JSON.stringify(favs));
+        renderFavorites();
+    }
+}
+
+function renderFavorites(){
+    let list = document.getElementById("favorites");
+    list.innerHTML="";
+    favs.forEach(f=>{
+        let li=document.createElement("li");
+        li.innerText=f;
+        list.appendChild(li);
+    });
+}
+renderFavorites();
+
+// GAMES DATA
+const games = [
+    {name:"Snake", play: startSnake},
+    {name:"Clicker", play: startClicker},
+];
+
+// RENDER LIBRARY
+function renderGames(){
+    let grid = document.getElementById("gameGrid");
+    grid.innerHTML="";
+    games.forEach(g=>{
+        let div=document.createElement("div");
+        div.className="card";
+        div.innerHTML=`
+            <h3>${g.name}</h3>
+            <button onclick="playGame('${g.name}')">Play</button>
+            <button onclick="addFavorite('${g.name}')">⭐</button>
+        `;
+        grid.appendChild(div);
+    });
+}
+renderGames();
+
+// SEARCH
+function searchGames(){
+    let val = document.getElementById("search").value.toLowerCase();
+    let cards = document.querySelectorAll(".card");
+    cards.forEach(c=>{
+        c.style.display = c.innerText.toLowerCase().includes(val) ? "block":"none";
+    });
+}
+
+// PLAY GAME
+function playGame(name){
+    showPage("gamePage");
+    document.getElementById("gameTitle").innerText = name;
+
+    if(name==="Snake") startSnake();
+    if(name==="Clicker") startClicker();
+}
+
+// SNAKE GAME
+function startSnake(){
+    const canvas=document.getElementById("gameCanvas");
+    const ctx=canvas.getContext("2d");
+
+    let snake=[{x:200,y:200}];
+    let dx=20, dy=0;
+    let food={x:100,y:100};
+
+    document.onkeydown=function(e){
+        if(e.key==="ArrowUp"){dx=0;dy=-20;}
+        if(e.key==="ArrowDown"){dx=0;dy=20;}
+        if(e.key==="ArrowLeft"){dx=-20;dy=0;}
+        if(e.key==="ArrowRight"){dx=20;dy=0;}
+    };
+
+    function loop(){
+        ctx.clearRect(0,0,400,400);
+        ctx.fillStyle="red";
+        ctx.fillRect(food.x,food.y,20,20);
+
+        ctx.fillStyle="lime";
+        snake.forEach(s=>ctx.fillRect(s.x,s.y,20,20));
+
+        let head={x:snake[0].x+dx,y:snake[0].y+dy};
+        snake.unshift(head);
+
+        if(head.x===food.x && head.y===food.y){
+            food.x=Math.floor(Math.random()*20)*20;
+            food.y=Math.floor(Math.random()*20)*20;
+        } else snake.pop();
+
+        if(head.x<0||head.x>400||head.y<0||head.y>400){
+            snake=[{x:200,y:200}];
+        }
+
+        setTimeout(loop,100);
+    }
+    loop();
+}
+
+// CLICKER
+function startClicker(){
+    const canvas=document.getElementById("gameCanvas");
+    const ctx=canvas.getContext("2d");
+    let score=0;
+
+    canvas.onclick=function(){
+        score++;
+    };
+
+    function loop(){
+        ctx.clearRect(0,0,400,400);
+        ctx.font="30px Arial";
+        ctx.fillText("Clicks: "+score,100,200);
+        requestAnimationFrame(loop);
+    }
+    loop();
+}
+</script>
+
+</body>
+</html>
